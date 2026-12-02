@@ -1298,3 +1298,50 @@ func TestStatusInactiveZoomedTabGlyphs(t *testing.T) {
 		t.Errorf("active unzoomed tab = %q, want ■1:b:y:r", got)
 	}
 }
+
+func TestStatusMultipleBadges(t *testing.T) {
+	Themes["default"].Apply()
+
+	cfg := DefaultStatusConfig()
+	cfg.Right = "{badge} {pane}/{panes} "
+	f, err := ParseStatusConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fr := NewFrame(80, 1)
+	DrawStatusBar(fr, 0, Status{
+		Badges:    []string{"SCROLL 2/10", "ZOOM"},
+		Zoomed:    true,
+		PaneIndex: 0,
+		PaneCount: 2,
+	}, f)
+	got := row(fr, 0)
+	if !strings.Contains(got, " SCROLL 2/10   ZOOM ") {
+		t.Errorf("expected both badges separated by a space, got %q", got)
+	}
+
+	// When {prefix} is present, only PREFIX is suppressed; ZOOM remains visible.
+	cfgPrefix := DefaultStatusConfig()
+	cfgPrefix.Left = "{prefix} {tabs}"
+	cfgPrefix.Right = "{badge} {pane}/{panes} "
+	fPrefix, err := ParseStatusConfig(cfgPrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr2 := NewFrame(80, 1)
+	DrawStatusBar(fr2, 0, Status{
+		Badges:       []string{"PREFIX", "ZOOM"},
+		PrefixActive: true,
+		Zoomed:       true,
+		PaneIndex:    0,
+		PaneCount:    2,
+	}, fPrefix)
+	got2 := row(fr2, 0)
+	if strings.Contains(got2, "PREFIX") {
+		t.Errorf("PREFIX badge should be suppressed when {prefix} is present: %q", got2)
+	}
+	if !strings.Contains(got2, "ZOOM") {
+		t.Errorf("ZOOM badge should remain visible when PREFIX is suppressed: %q", got2)
+	}
+}

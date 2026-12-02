@@ -170,7 +170,8 @@ type Status struct {
 	TabProcess      []string // active pane foreground process name in each tab
 	TabZoomed       []bool   // a pane in this tab is zoomed
 	ActiveTab       int
-	Badge           string // "PREFIX", "ZOOM", ... or ""
+	Badge           string   // "PREFIX", "ZOOM", ... or "" (deprecated: prefer Badges)
+	Badges          []string // active mode/state badges in display order
 	PrefixActive    bool
 	Zoomed          bool
 	PaneID          int    // active pane ID
@@ -184,9 +185,6 @@ type Status struct {
 // side wins when the two sides don't fit: a bar that hides which pane you
 // are in is worse than one with a truncated tab list.
 func DrawStatusBar(f *Frame, y int, st Status, format StatusFormat) {
-	if st.PrefixActive && format.HasPrefixPlaceholder() {
-		st.Badge = ""
-	}
 	w := f.W
 	Fill(f, 0, y, w, styleBar)
 

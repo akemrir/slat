@@ -493,3 +493,55 @@ func TestZoomPersistsAcrossTabSwitch(t *testing.T) {
 	a.FeedInput([]byte{prefix, 'z'})
 	waitGone(t, term, "ZOOM")
 }
+
+func TestScrollPreservesZoomAndShowsBothBadges(t *testing.T) {
+	a, term := start(t)
+	a.FeedInput([]byte{prefix, 'v'})
+	waitFor(t, term, "pane 2/2", 1)
+
+	// Zoom active pane (<prefix> z).
+	a.FeedInput([]byte{prefix, 'z'})
+	waitFor(t, term, "ZOOM", 1)
+
+	// Enter scroll mode (<prefix> [): zoom must remain active and both badges must show.
+	a.FeedInput([]byte{prefix, '['})
+	waitFor(t, term, "SCROLL", 1)
+	waitFor(t, term, "ZOOM", 1)
+	if !strings.Contains(term.String(), "ZOOM") {
+		t.Fatalf("expected ZOOM badge to remain visible in scroll mode")
+	}
+
+	// Start selection (v) -> COPY and ZOOM badges both shown.
+	a.FeedInput([]byte{'v'})
+	waitFor(t, term, "COPY", 1)
+	waitFor(t, term, "ZOOM", 1)
+
+	// Exit selection and scroll mode (Esc, q) -> pane must still be zoomed.
+	a.FeedInput([]byte{'q'})
+	waitGone(t, term, "COPY")
+	waitFor(t, term, "ZOOM", 1)
+}
+
+func TestCtrlJKWrapsFocusBetweenFirstAndLastPane(t *testing.T) {
+	a, term := start(t, func(cfg *config.Config) {
+		cfg.Navigation.Keys = "ctrl"
+	})
+	a.FeedInput([]byte{prefix, 'h'}) // horizontal split: pane 1 (top), pane 2 (bottom)
+	waitFor(t, term, "pane 2/2", 1)
+	a.FeedInput([]byte{prefix, 'h'}) // pane 3 (bottom, last)
+	waitFor(t, term, "pane 3/3", 1)
+
+	// Ctrl+J on last pane (3/3) wraps focus to first pane (1/3).
+	a.FeedInput([]byte{0x0a})
+	waitFor(t, term, "pane 1/3", 1)
+
+	// Ctrl+K on first pane (1/3) wraps focus to last pane (3/3).
+	a.FeedInput([]byte{0x0b})
+	waitFor(t, term, "pane 3/3", 1)
+
+	// Ctrl+K moves up to 2/3, then Ctrl+J moves down to 3/3.
+	a.FeedInput([]byte{0x0b})
+	waitFor(t, term, "pane 2/3", 1)
+	a.FeedInput([]byte{0x0a})
+	waitFor(t, term, "pane 3/3", 1)
+}

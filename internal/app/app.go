@@ -556,20 +556,26 @@ func (a *App) statusOfBar(now time.Time) ui.Status {
 	st.PrefixActive = a.handler.IsPrefixActive()
 	zoomed := a.zoomedPane() != nil
 	st.Zoomed = zoomed
-	switch {
-	case a.handler.IsPrefixActive():
-		st.Badge = a.status.Badges.Prefix
-	case a.showHelp:
-		st.Badge = a.status.Badges.Help
-	case a.scroll != nil:
-		st.Badge = a.scrollBadge()
-	case a.moving:
-		st.Badge = a.status.Badges.Move
-	case zoomed:
-		st.Badge = a.status.Badges.Zoom
-	case a.manager.ActiveTab() != nil && a.manager.ActiveTab().Stacked && len(panes) > 1:
-		st.Badge = a.status.Badges.Stack
+	var badgesBuf [6]string
+	badges := badgesBuf[:0]
+	if a.handler.IsPrefixActive() {
+		badges = append(badges, a.status.Badges.Prefix)
 	}
+	if a.showHelp {
+		badges = append(badges, a.status.Badges.Help)
+	}
+	if a.scroll != nil {
+		badges = append(badges, a.scrollBadge())
+	}
+	if a.moving {
+		badges = append(badges, a.status.Badges.Move)
+	}
+	if zoomed {
+		badges = append(badges, a.status.Badges.Zoom)
+	} else if tab := a.manager.ActiveTab(); tab != nil && tab.Stacked && len(panes) > 1 {
+		badges = append(badges, a.status.Badges.Stack)
+	}
+	st.Badges = badges
 	if now.Before(a.messageEnd) {
 		st.Message = a.message
 	}
@@ -843,7 +849,6 @@ func (a *App) do(action input.Action) bool {
 		a.startPrompt("rename workspace", a.manager.ActiveWorkspace().Name, a.manager.RenameWorkspace)
 
 	case input.ActionScrollMode:
-		a.unzoom()
 		a.enterScroll()
 
 	// ── Session

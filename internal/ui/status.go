@@ -852,6 +852,28 @@ func emitNumberGlyphs(b *barSink, f StatusFormat, glyphs []string, n int, st vt.
 
 // emitStatus lays out one side of the bar directly into b (measuring width
 // when b.frame == nil, or drawing onto b.frame otherwise).
+func activeBadges(st Status, f StatusFormat) []string {
+	src := st.Badges
+	if len(src) == 0 && st.Badge != "" {
+		src = []string{st.Badge}
+	}
+	if len(src) == 0 {
+		return nil
+	}
+	suppressPrefix := st.PrefixActive && f.HasPrefixPlaceholder()
+	out := make([]string, 0, len(src))
+	for _, badge := range src {
+		if badge == "" {
+			continue
+		}
+		if suppressPrefix && badge == f.Badges.Prefix {
+			continue
+		}
+		out = append(out, badge)
+	}
+	return out
+}
+
 func emitStatus(b *barSink, format string, st Status, f StatusFormat) {
 	ctx := styleCtx{
 		tabColor:  f.tabColor(st.ActiveTab),
@@ -890,14 +912,20 @@ func emitStatus(b *barSink, format string, st Status, f StatusFormat) {
 			case "tabs":
 				emitTabs(b, st, f, ctx)
 			case "badge":
-				if st.Badge != "" {
+				badges := activeBadges(st, f)
+				if len(badges) > 0 {
 					badgeSt := styleBadge
 					if cur != styleBar {
 						badgeSt = cur
 					}
-					b.emit(" ", badgeSt)
-					b.emit(st.Badge, badgeSt)
-					b.emit(" ", badgeSt)
+					for i, badge := range badges {
+						if i > 0 {
+							b.emit(" ", cur)
+						}
+						b.emit(" ", badgeSt)
+						b.emit(badge, badgeSt)
+						b.emit(" ", badgeSt)
+					}
 				}
 			case "prefix":
 				pFormat, pStyle := f.Prefix, stylePrefix

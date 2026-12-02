@@ -643,6 +643,13 @@ func (m *Manager) SelectPaneInDirection(direction string) {
 	tab.Zoomed = nil
 	if p := m.paneInDirection(tab, direction); p != nil {
 		tab.ActivePane = p
+		return
+	}
+	switch direction {
+	case "down":
+		m.NextPane()
+	case "up":
+		m.PrevPane()
 	}
 }
 
