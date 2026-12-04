@@ -417,7 +417,8 @@ $ slat capture 3 --lines 20             # read what it printed
 
 `PANE` is an id from `slat ls`, or `active` (the default). `--json` on any
 command prints one object with a `schema` field. Exit codes: **0** ok,
-**1** error, **2** timed out, **3** that pane is gone.
+**1** error, **2** timed out, **3** that pane is gone. Run
+`slat <command> --help` for flags and usage examples for any subcommand.
 
 A pane's status is one of four, which is what makes `wait` useful:
 

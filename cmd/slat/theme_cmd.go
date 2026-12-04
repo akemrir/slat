@@ -21,6 +21,10 @@ func registerThemeCommands(
 	globals *globalFlags,
 ) {
 	catTheme := mcli.WithCategory("Themes")
+	m.AddGroup("theme", "manage themes", catTheme, mcli.WithLongDesc(`Examples:
+  $ slat theme ls                              # list built-in and user themes
+  $ slat theme show tokyo-night                # print a theme TOML definition
+  $ slat theme export tokyo-night -o my.toml   # export a theme for customization`))
 
 	resolveThemeData := func(rawName string) ([]byte, string, error) {
 		cfg, err := config.LoadFrom(resolveConfigPath(globals.Config))
@@ -61,7 +65,10 @@ func registerThemeCommands(
 	type themeLsArgs struct {
 		JSONFlag
 	}
-	addCmd(m, "theme ls", "list built-in and user themes", 0, checkCmd, parseOpts,
+	addCmd(m, "theme ls", "list built-in and user themes", 0, checkCmd, withExamples(parseOpts, `
+$ slat theme ls
+$ slat theme ls --json
+`),
 		func(_ *mcli.Context, args *themeLsArgs) {
 			cfg, err := config.LoadFrom(resolveConfigPath(globals.Config))
 			if err != nil {
@@ -94,7 +101,10 @@ func registerThemeCommands(
 	type themeShowArgs struct {
 		Name string `cli:"name, theme name to show (defaults to active theme)"`
 	}
-	addCmd(m, "theme show", "print a theme TOML definition to stdout", 1, checkCmd, themeParseOpts,
+	addCmd(m, "theme show", "print a theme TOML definition to stdout", 1, checkCmd, withExamples(themeParseOpts, `
+$ slat theme show                 # print the active theme
+$ slat theme show tokyo-night     # print a specific built-in or user theme
+`),
 		func(_ *mcli.Context, args *themeShowArgs) {
 			data, _, err := resolveThemeData(args.Name)
 			if err != nil {
@@ -109,7 +119,12 @@ func registerThemeCommands(
 		Out   string `cli:"-o, --out, output file path (default <name>.toml, or - for stdout)"`
 		Force bool   `cli:"-f, --force, overwrite existing output file"`
 	}
-	addCmd(m, "theme export", "dump a theme TOML file for customization", 1, checkCmd, themeParseOpts,
+	addCmd(m, "theme export", "dump a theme TOML file for customization", 1, checkCmd, withExamples(themeParseOpts, `
+$ slat theme export                              # write <active>.toml
+$ slat theme export tokyo-night -o my-theme.toml
+$ slat theme export default -o -                 # write TOML to stdout
+$ slat theme export catppuccin --force           # overwrite existing file
+`),
 		func(_ *mcli.Context, args *themeExportArgs) {
 			data, canonicalName, err := resolveThemeData(args.Name)
 			if err != nil {

@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"io"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,5 +208,67 @@ func TestParseCLIDisplay(t *testing.T) {
 	}
 	if r := runTestCLI("display"); r.exitCode == 0 || r.calledControl {
 		t.Errorf("expected error for empty display message")
+	}
+}
+
+func TestSubcommandExamples(t *testing.T) {
+	subcommands := [][]string{
+		{"attach"},
+		{"sessions"},
+		{"session"},
+		{"shutdown"},
+		{"ls"},
+		{"status"},
+		{"pane"},
+		{"pane", "new"},
+		{"pane", "close"},
+		{"send"},
+		{"run"},
+		{"focus"},
+		{"display"},
+		{"capture"},
+		{"wait"},
+		{"theme"},
+		{"theme", "ls"},
+		{"theme", "show"},
+		{"theme", "export"},
+		{"version"},
+	}
+
+	for _, cmd := range subcommands {
+		t.Run(strings.Join(cmd, "_"), func(t *testing.T) {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			oldStderr := os.Stderr
+			os.Stderr = w
+			defer func() { os.Stderr = oldStderr }()
+
+			var args []string
+			if len(cmd) == 1 && (cmd[0] == "pane" || cmd[0] == "theme") {
+				args = append([]string(nil), cmd...)
+			} else {
+				args = append(append([]string(nil), cmd...), "--help")
+			}
+			res := runTestCLI(args...)
+
+			_ = w.Close()
+			var buf bytes.Buffer
+			_, _ = io.Copy(&buf, r)
+			_ = r.Close()
+
+			if res.exitCode != 0 {
+				t.Fatalf("%v --help exited with %d: %s", cmd, res.exitCode, res.errOut)
+			}
+			help := buf.String()
+			if !strings.Contains(help, "Examples:\n") {
+				t.Errorf("%v --help missing Examples section:\n%s", cmd, help)
+			}
+			wantPrefix := "$ slat " + strings.Join(cmd, " ")
+			if !strings.Contains(help, wantPrefix) {
+				t.Errorf("%v --help missing %q in Examples:\n%s", cmd, wantPrefix, help)
+			}
+		})
 	}
 }

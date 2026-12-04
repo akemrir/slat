@@ -78,7 +78,11 @@ func registerAgentCommands(
 		JSONFlag
 		Session string `cli:"--session, target session name, dir, or socket"`
 	}
-	addCmd(m, "ls", "list panes and what each is doing", 0, checkCmd, parseOpts,
+	addCmd(m, "ls", "list panes and what each is doing", 0, checkCmd, withExamples(parseOpts, `
+$ slat ls
+$ slat ls --session work
+$ slat ls --json
+`),
 		func(_ *mcli.Context, args *lsArgs) {
 			exec(control.Request{Cmd: "ls"}, args.Session, args.JSON)
 		}, catAgent)
@@ -88,12 +92,20 @@ func registerAgentCommands(
 		TargetFlags
 		Pane string `cli:"pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE, default active)"`
 	}
-	addCmd(m, "status", "report one pane's status", 1, checkCmd, parseOpts,
+	addCmd(m, "status", "report one pane's status", 1, checkCmd, withExamples(parseOpts, `
+$ slat status                     # active pane
+$ slat status 2                   # pane id 2
+$ slat status work:dev/active     # active pane in workspace dev of session work
+$ slat status 2 --json
+`),
 		func(_ *mcli.Context, args *statusArgs) {
 			execTargeted(control.Request{Cmd: "status"}, args.Pane, args.TargetFlags, args.JSON)
 		}, catAgent)
 
-	m.AddGroup("pane", "manage panes", catAgent)
+	m.AddGroup("pane", "manage panes", catAgent, mcli.WithLongDesc(`Examples:
+  $ slat pane new                              # split active pane vertically
+  $ slat pane new --split h --cwd ~/project    # horizontal split in ~/project
+  $ slat pane close 3                          # close pane 3`))
 
 	type paneNewArgs struct {
 		JSONFlag
@@ -104,7 +116,12 @@ func registerAgentCommands(
 		Target string `cli:"--target, pane to split"`
 		Focus  bool   `cli:"--focus, leave the new pane focused"`
 	}
-	addCmd(m, "pane new", "split a pane", 0, checkCmd, parseOpts,
+	addCmd(m, "pane new", "split a pane", 0, checkCmd, withExamples(parseOpts, `
+$ slat pane new                              # split active pane vertically
+$ slat pane new --split h --cwd ~/project    # horizontal split in ~/project
+$ slat pane new --cmd 'go test ./...'        # run a command without moving focus
+$ slat pane new --target 2 --focus           # split pane 2 and focus the new pane
+`),
 		func(_ *mcli.Context, args *paneNewArgs) {
 			req := control.Request{
 				Cmd:     "pane-new",
@@ -121,7 +138,11 @@ func registerAgentCommands(
 		TargetFlags
 		Pane string `cli:"pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE, default active)"`
 	}
-	addCmd(m, "pane close", "close a pane", 1, checkCmd, parseOpts,
+	addCmd(m, "pane close", "close a pane", 1, checkCmd, withExamples(parseOpts, `
+$ slat pane close                 # close the active pane
+$ slat pane close 3               # close pane 3
+$ slat pane close work:dev/2      # close pane 2 in workspace dev of session work
+`),
 		func(_ *mcli.Context, args *paneCloseArgs) {
 			execTargeted(control.Request{Cmd: "pane-close"}, args.Pane, args.TargetFlags, args.JSON)
 		})
@@ -134,7 +155,13 @@ func registerAgentCommands(
 		Pane  string   `cli:"pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE, default active)"`
 		Text  []string `cli:"text, text to type into the pane"`
 	}
-	addCmd(m, "send", "type text or keys into a pane", -1, checkCmd, parseOpts,
+	addCmd(m, "send", "type text or keys into a pane", -1, checkCmd, withExamples(parseOpts, `
+$ slat send 2 y --enter                      # type "y" and press Enter in pane 2
+$ slat send 2 --key ctrl-c                   # send Ctrl-C to pane 2
+$ slat send 2 -- --enter                     # send literal "--enter" text
+$ slat send work:dev/active "hello" --enter  # target by session and workspace
+$ slat send --workspace dev --tab 2 active "ok" --enter
+`),
 		func(_ *mcli.Context, args *sendArgs) {
 			words := trimEndOfFlags(args.Text)
 			text := strings.Join(words, " ")
@@ -162,7 +189,11 @@ func registerAgentCommands(
 		Pane    string   `cli:"#R, pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE)"`
 		Command []string `cli:"#R, command, command to send and run"`
 	}
-	addCmd(m, "run", "send a command and press Enter", -1, checkCmd, parseOpts,
+	addCmd(m, "run", "send a command and press Enter", -1, checkCmd, withExamples(parseOpts, `
+$ slat run 2 go test ./...
+$ slat run 2 -- ls -la                       # use -- when the command has flags
+$ slat run work:dev/active git status
+`),
 		func(_ *mcli.Context, args *runArgs) {
 			words := trimEndOfFlags(args.Command)
 			if len(words) == 0 {
@@ -178,7 +209,12 @@ func registerAgentCommands(
 		TargetFlags
 		Target string `cli:"target, target pane/workspace/tab or direction (left, down, up, right)"`
 	}
-	addCmd(m, "focus", "move focus to a pane or direction", 1, checkCmd, parseOpts,
+	addCmd(m, "focus", "move focus to a pane or direction", 1, checkCmd, withExamples(parseOpts, `
+$ slat focus left                 # move focus to the pane on the left
+$ slat focus 2                    # focus pane 2
+$ slat focus work:dev/editor/3    # focus pane 3 in session:workspace/tab
+$ slat focus --workspace dev --tab 2
+`),
 		func(_ *mcli.Context, args *focusArgs) {
 			req := control.Request{Cmd: "focus"}
 			if args.Workspace == "" && args.Tab == "" &&
@@ -211,7 +247,11 @@ func registerAgentCommands(
 		Duration string   `cli:"--duration, how long to show the message (default 2s)"`
 		Message  []string `cli:"#R, message, message to display in the status bar"`
 	}
-	addCmd(m, "display", "show an alert in the status bar", -1, checkCmd, parseOpts,
+	addCmd(m, "display", "show an alert in the status bar", -1, checkCmd, withExamples(parseOpts, `
+$ slat display "build finished"
+$ slat display --duration 5s "{fg=green}tests passed"
+$ slat display --session work "deploy complete"
+`),
 		func(_ *mcli.Context, args *displayArgs) {
 			words := trimEndOfFlags(args.Message)
 			if len(words) == 0 {
@@ -233,7 +273,12 @@ func registerAgentCommands(
 		History bool   `cli:"--history, include the scrollback"`
 		Pane    string `cli:"pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE, default active)"`
 	}
-	addCmd(m, "capture", "print a pane's text", 1, checkCmd, parseOpts,
+	addCmd(m, "capture", "print a pane's text", 1, checkCmd, withExamples(parseOpts, `
+$ slat capture                    # print active pane's visible screen
+$ slat capture 3 --lines 20       # last 20 lines of pane 3
+$ slat capture 3 --history        # include scrollback history
+$ slat capture work:dev/2 --json
+`),
 		func(_ *mcli.Context, args *captureArgs) {
 			req := control.Request{
 				Cmd:     "capture",
@@ -250,7 +295,12 @@ func registerAgentCommands(
 		Timeout string `cli:"--timeout, give up after this long (default 60s)"`
 		Pane    string `cli:"pane, target pane ([SESSION:][WORKSPACE/[TAB/]]PANE, default active)"`
 	}
-	addCmd(m, "wait", "block until a condition holds", 1, checkCmd, parseOpts,
+	addCmd(m, "wait", "block until a condition holds", 1, checkCmd, withExamples(parseOpts, `
+$ slat wait 3 --for idle --timeout 5m     # wait until pane 3 is idle
+$ slat wait 3 --for input                 # wait until a program prompts for input
+$ slat wait 3 --for exit                  # wait until pane 3 exits
+$ slat wait --for "text=PASS|FAIL"        # wait for regex match in active pane
+`),
 		func(_ *mcli.Context, args *waitArgs) {
 			if _, err := app.ParseWaitFor(args.For); err != nil {
 				fail(control.CodeError, err)

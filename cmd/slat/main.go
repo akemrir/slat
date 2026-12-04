@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -213,9 +214,14 @@ func newCLIApp(deps cliDeps) (*mcli.App, *globalFlags) {
 	type attachArgs struct {
 		Target string `cli:"target, session name, directory, or socket path"`
 	}
-	attachParseOpts := withTargetCompletion(parseOpts, func(prefix string) []mcli.CompletionItem {
+	attachParseOpts := withExamples(withTargetCompletion(parseOpts, func(prefix string) []mcli.CompletionItem {
 		return completeAttachTarget(prefix, deps.listSessions)
-	})
+	}), `
+$ slat attach                       # attach to the current directory's session
+$ slat attach work                  # attach by running session name
+$ slat attach ~/projects/api        # attach to or start a session for a directory
+$ slat attach /tmp/slat-work.sock   # attach by socket path
+`)
 	addCmd(m, "attach", "attach to a session by name or directory", 1, checkCmd, attachParseOpts,
 		func(_ *mcli.Context, args *attachArgs) {
 			sock, dir, err := deps.resolveAttach(args.Target)
@@ -232,7 +238,10 @@ func newCLIApp(deps cliDeps) (*mcli.App, *globalFlags) {
 		JSONFlag
 	}
 	// Registered before "session" so mcli's prefix matcher doesn't indent it under "session".
-	addCmd(m, "sessions", "list running sessions", 0, checkCmd, parseOpts,
+	addCmd(m, "sessions", "list running sessions", 0, checkCmd, withExamples(parseOpts, `
+$ slat sessions
+$ slat sessions --json
+`),
 		func(_ *mcli.Context, args *sessionsArgs) {
 			sessions := deps.listSessions()
 			if args.JSON {
@@ -260,7 +269,10 @@ func newCLIApp(deps cliDeps) (*mcli.App, *globalFlags) {
 	type sessionArgs struct {
 		Target string `cli:"#R, target, preconfigured session name or TOML path"`
 	}
-	sessionParseOpts := withTargetCompletion(parseOpts, completeSessionTarget)
+	sessionParseOpts := withExamples(withTargetCompletion(parseOpts, completeSessionTarget), `
+$ slat session work                       # start or attach to ~/.config/slat/sessions/work.toml
+$ slat session ./slat.session_example.toml
+`)
 	addCmd(m, "session", "start or attach to a preconfigured session TOML", 1, checkCmd, sessionParseOpts,
 		func(_ *mcli.Context, args *sessionArgs) {
 			sock, dir, presetPath, err := deps.resolvePreset(args.Target)
@@ -278,7 +290,12 @@ func newCLIApp(deps cliDeps) (*mcli.App, *globalFlags) {
 		All     bool   `cli:"-a, --all, shut down all running slat sessions"`
 		Session string `cli:"--session, target session name, dir, or socket"`
 	}
-	addCmd(m, "shutdown", "shut down the active session or all running sessions", 0, checkCmd, parseOpts,
+	addCmd(m, "shutdown", "shut down the active session or all running sessions", 0, checkCmd, withExamples(parseOpts, `
+$ slat shutdown                 # shut down the active session
+$ slat shutdown --session work  # shut down a specific session
+$ slat shutdown --all           # shut down every running session
+$ slat shutdown --all --json
+`),
 		func(_ *mcli.Context, args *shutdownArgs) {
 			if args.All && args.Session != "" {
 				fail(1, errors.New("cannot use --all with --session"))
@@ -377,7 +394,9 @@ func newCLIApp(deps cliDeps) (*mcli.App, *globalFlags) {
 		}, catSession)
 
 	type versionArgs struct{}
-	addCmd(m, "version", "print the version", 0, checkCmd, parseOpts,
+	addCmd(m, "version", "print the version", 0, checkCmd, withExamples(parseOpts, `
+$ slat version
+`),
 		func(_ *mcli.Context, _ *versionArgs) {
 			writeln(deps.out, "slat", app.Version)
 		})
@@ -407,8 +426,12 @@ func isPathLikePrefix(s string) bool {
 	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "./") || strings.HasPrefix(s, "../") || strings.HasPrefix(s, "~")
 }
 
+func withExamples(base []mcli.ParseOpt, examples string) []mcli.ParseOpt {
+	return append(slices.Clone(base), mcli.WithExamples(examples))
+}
+
 func withTargetCompletion(base []mcli.ParseOpt, fn func(string) []mcli.CompletionItem) []mcli.ParseOpt {
-	return append(append([]mcli.ParseOpt(nil), base...), mcli.WithArgCompFuncs(map[string]mcli.ArgCompletionFunc{
+	return append(slices.Clone(base), mcli.WithArgCompFuncs(map[string]mcli.ArgCompletionFunc{
 		"target": func(ctx mcli.ArgCompletionContext) []mcli.CompletionItem {
 			return fn(ctx.ArgPrefix())
 		},
