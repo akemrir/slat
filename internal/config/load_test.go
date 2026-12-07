@@ -266,7 +266,7 @@ tab_sep = ""
 prefix = "{fg=cyan}  {/}"
 prefix_active = "{fg=yellow,bold}   {/}"
 zoom = "{fg=yellow} ▣{/}"
-tab_zoom_glyph = "▣"
+tab_zoom_glyphs = ["▣", "◆"]
 tab_colors = ["cyan", "#ff8800", "44"]
 pane_colors = ["red", "208"]
 tab_glyphs = ["🐟", "🦀"]
@@ -297,6 +297,7 @@ zoom = ""
 		t.Errorf("tables not kept: %v %v %v %v %+v", cfg.Borders, cfg.HelpBorders, cfg.FinderBorders, cfg.DialogBorders, cfg.Status)
 	}
 	if len(cfg.Status.TabColors) != 3 || len(cfg.Status.PaneGlyphs) != 3 ||
+		len(cfg.Status.TabZoomGlyphs) != 2 ||
 		len(cfg.Status.TabIndexGlyphs) != 3 || len(cfg.Status.TabIndexZoomGlyphs) != 3 ||
 		len(cfg.Status.PaneZoomGlyphs) != 3 {
 		t.Errorf("status arrays not kept: %+v", cfg.Status)

@@ -40,7 +40,7 @@ prefix_active  = "{fg=bg,bg=accent,bold} ⚡{/}"
 pane_id        = "{fg=tab_fg,bg=tab_bg} #{id} {/}"
 pane_id_active = "{fg=bg,bg=accent,bold} #{id} {/}"
 tab_glyphs                  = ["◈", "◇", "❖", "✦"]
-tab_zoom_glyph              = "◆"
+tab_zoom_glyphs             = ["◆"]
 tab_index_glyphs            = ["0", "➀", "➁", "➂", "➃", "➄", "➅", "➆", "➇", "➈"]
 current_pane_glyphs         = ["⓿", "➊", "➋", "➌", "➍", "➎", "➏", "➐", "➑", "➒"]
 current_pane_zoom_glyphs    = ["𝟘", "𝟙", "𝟚", "𝟛", "𝟜", "𝟝", "𝟞", "𝟟", "𝟠", "𝟡"]

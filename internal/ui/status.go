@@ -50,7 +50,7 @@ type StatusConfig struct {
 	Prefix                  string                        `toml:"prefix"`
 	PrefixActive            string                        `toml:"prefix_active"`
 	Zoom                    string                        `toml:"zoom"`
-	TabZoomGlyph            string                        `toml:"tab_zoom_glyph"`
+	TabZoomGlyphs           []string                      `toml:"tab_zoom_glyphs"`
 	PaneID                  string                        `toml:"pane_id"`
 	PaneIDActive            string                        `toml:"pane_id_active"`
 	TabColors               []string                      `toml:"tab_colors"`
@@ -117,7 +117,7 @@ type StatusFormat struct {
 	Prefix       string // shown by {prefix} when the prefix key is idle
 	PrefixActive string // shown by {prefix} when the prefix key is pressed
 	Zoom                    string // shown by {zoom} when a pane is zoomed
-	TabZoomGlyph            string // replaces {tab_glyph} on the active tab when zoomed
+	TabZoomGlyphs           []string // replaces {tab_glyph} on zoomed tabs when zoom_glyphs.tab is true
 	PaneID                  string // top-right pane ID badge format
 	PaneIDActive            string // optional top-right pane ID badge override for active pane
 	TabColors               []vt.Color
@@ -145,7 +145,6 @@ type StatusFormat struct {
 	prefixParts             []compiledPart
 	prefixActParts          []compiledPart
 	zoomParts               []compiledPart
-	tabZoomParts            []compiledPart
 	paneIDParts             []compiledPart
 	paneIDActParts          []compiledPart
 }
@@ -231,7 +230,6 @@ func ParseStatusFormat(settings map[string]string) (StatusFormat, error) {
 		"prefix":         &cfg.Prefix,
 		"prefix_active":  &cfg.PrefixActive,
 		"zoom":           &cfg.Zoom,
-		"tab_zoom_glyph": &cfg.TabZoomGlyph,
 		"pane_id":        &cfg.PaneID,
 		"pane_id_active": &cfg.PaneIDActive,
 	}
@@ -283,11 +281,11 @@ func ParseStatusConfigIn(cfg StatusConfig, t Theme) (StatusFormat, error) {
 		Prefix:         cfg.Prefix,
 		PrefixActive:   cfg.PrefixActive,
 		Zoom:                    cfg.Zoom,
-		TabZoomGlyph:            cfg.TabZoomGlyph,
 		PaneID:                  cfg.PaneID,
 		PaneIDActive:            cfg.PaneIDActive,
 		Badges:                  resolveBadges(cfg.Badges),
 		TabGlyphs:               slices.Clone(cfg.TabGlyphs),
+		TabZoomGlyphs:           slices.Clone(cfg.TabZoomGlyphs),
 		TabIndexGlyphs:          slices.Clone(cfg.TabIndexGlyphs),
 		TabIndexZoomGlyphs:      slices.Clone(cfg.TabIndexZoomGlyphs),
 		PaneGlyphs:              slices.Clone(cfg.PaneGlyphs),
@@ -334,7 +332,6 @@ func ParseStatusConfigIn(cfg StatusConfig, t Theme) (StatusFormat, error) {
 		{"prefix", f.Prefix, nil, &f.prefixParts},
 		{"prefix_active", f.PrefixActive, nil, &f.prefixActParts},
 		{"zoom", f.Zoom, nil, &f.zoomParts},
-		{"tab_zoom_glyph", f.TabZoomGlyph, nil, &f.tabZoomParts},
 		{"pane_id", f.PaneID, paneIDFields, &f.paneIDParts},
 		{"pane_id_active", f.PaneIDActive, paneIDFields, &f.paneIDActParts},
 	}
@@ -354,6 +351,7 @@ func ParseStatusConfigIn(cfg StatusConfig, t Theme) (StatusFormat, error) {
 		vals []string
 	}{
 		{"tab_glyphs", f.TabGlyphs},
+		{"tab_zoom_glyphs", f.TabZoomGlyphs},
 		{"tab_index_glyphs", f.TabIndexGlyphs},
 		{"tab_index_zoom_glyphs", f.TabIndexZoomGlyphs},
 		{"pane_glyphs", f.PaneGlyphs},
@@ -462,7 +460,7 @@ func (f StatusFormat) HasPrefixPlaceholder() bool {
 // HasZoomIndicator reports whether a dedicated zoom indicator is configured in
 // the bar or tab format, so {badge} does not duplicate "ZOOM".
 func (f StatusFormat) HasZoomIndicator() bool {
-	hasTabZoom := f.ZoomGlyphs.Tab && f.TabZoomGlyph != "" &&
+	hasTabZoom := f.ZoomGlyphs.Tab && len(f.TabZoomGlyphs) > 0 &&
 		(hasField(f.Tab, "tab_glyph") || hasField(f.TabActive, "tab_glyph"))
 	hasTabIndexZoom := f.ZoomGlyphs.TabIndex && len(f.TabIndexZoomGlyphs) > 0 &&
 		(hasField(f.Tab, "tab_index_glyph") || hasField(f.TabActive, "tab_index_glyph"))
@@ -1063,10 +1061,8 @@ func emitTabs(b *barSink, st Status, f StatusFormat, ctx styleCtx) {
 					}
 					if pg, ok := f.processGlyph(st, i); ok {
 						emitPlain(b, f, pg, s, tabCtx)
-					} else if f.ZoomGlyphs.Tab && tabZoomed && f.TabZoomGlyph != "" {
-						emitPlain(b, f, f.TabZoomGlyph, s, tabCtx)
-					} else if len(f.TabGlyphs) > 0 {
-						emitPlain(b, f, f.TabGlyphs[i%len(f.TabGlyphs)], s, tabCtx)
+					} else if glyphs := pickGlyphSet(f.TabGlyphs, activeZoomSet(f.TabZoomGlyphs, f.ZoomGlyphs.Tab), tabZoomed); len(glyphs) > 0 {
+						emitPlain(b, f, glyphs[i%len(glyphs)], s, tabCtx)
 					}
 				case "process_glyph":
 					if pg, ok := f.processGlyph(st, i); ok {

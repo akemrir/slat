@@ -295,7 +295,7 @@ func TestStatusStyleTagErrors(t *testing.T) {
 		{Left: "{/}"},
 		{Left: "{fg=red}a{/}{/}"},
 		{Zoom: "{fg=nope}z{/}"},
-		{TabZoomGlyph: "{/}"},
+		{TabZoomGlyphs: []string{"{/}"}},
 		{TabGlyphs: []string{"{fg=nope}x{/}"}},
 		{TabColors: []string{"not-a-color"}},
 		{PaneColors: []string{"300"}},
@@ -313,7 +313,7 @@ func TestStatusZoomedTabAndBadge(t *testing.T) {
 	cfg.Tab = " {tab_glyph} {index}:{name}{alert} "
 	cfg.TabGlyphs = []string{"■"}
 	cfg.TabColors = []string{"cyan", "yellow"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.ZoomGlyphs.Tab = true
 
 	f, err := ParseStatusConfig(cfg)
@@ -374,7 +374,7 @@ func TestStatusThreeGlyphTabs(t *testing.T) {
 	cfg.Right = "{badge}{workspaces} {pane}/{panes} "
 	cfg.Tab = " {tab_glyph} {tab_index_glyph} {pane_glyph} {name}{alert} "
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.TabIndexGlyphs = []string{"⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
 	cfg.PaneGlyphs = []string{"₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"}
 	cfg.PaneZoomGlyphs = []string{"⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"}
@@ -431,7 +431,7 @@ func TestStatusMultiDigitGlyphs(t *testing.T) {
 	cfg.Right = "{pane_glyph}"
 	cfg.Tab = " {tab_glyph}{tab_index_glyph}:{pane_glyph} "
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.TabIndexGlyphs = []string{"⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
 	cfg.PaneGlyphs = []string{"₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"}
 	cfg.PaneZoomGlyphs = []string{"⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"}
@@ -695,7 +695,7 @@ func BenchmarkDrawStatusBar(b *testing.B) {
 	cfg.Right = "{badge}{workspaces} {pane}/{panes} "
 	cfg.Tab = " {tab_glyph} {tab_index_glyph} {pane_glyph} {name}{alert} "
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.TabIndexGlyphs = []string{"⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
 	cfg.PaneGlyphs = []string{"₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"}
 	cfg.PaneZoomGlyphs = []string{"⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"}
@@ -731,7 +731,7 @@ func BenchmarkDrawStatusBarUncompiled(b *testing.B) {
 	cfg.Right = "{badge}{workspaces} {pane}/{panes} "
 	cfg.Tab = " {tab_glyph} {tab_index_glyph} {pane_glyph} {name}{alert} "
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.TabIndexGlyphs = []string{"⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
 	cfg.PaneGlyphs = []string{"₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"}
 	cfg.PaneZoomGlyphs = []string{"⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"}
@@ -1019,7 +1019,7 @@ func TestStatusZoomGlyphsPerType(t *testing.T) {
 		cfg.Right = "{badge} {current_pane_glyph}/{current_pane_id_glyph}"
 		cfg.Tab = " {tab_glyph}{tab_index_glyph}:{pane_glyph} "
 		cfg.TabGlyphs = []string{"■"}
-		cfg.TabZoomGlyph = "▣"
+		cfg.TabZoomGlyphs = []string{"▣"}
 		cfg.TabIndexGlyphs = []string{"0", "1", "2"}
 		cfg.TabIndexZoomGlyphs = []string{"⓪", "①", "②"}
 		cfg.PaneGlyphs = []string{"a", "b", "c"}
@@ -1100,7 +1100,7 @@ func TestStatusProcessGlyphs(t *testing.T) {
 	cfg.Left = "{tabs}"
 	cfg.Tab = " {tab_glyph}:{process_glyph}{name} "
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.ZoomGlyphs.Tab = true
 	cfg.TabColors = []string{"cyan", "yellow", "green"}
 	cfg.ProcessGlyphs = map[string]string{
@@ -1117,7 +1117,7 @@ func TestStatusProcessGlyphs(t *testing.T) {
 		Tabs:       []string{"remote", "edit", "shell"},
 		TabProcess: []string{"ssh", "nvim", "bash"},
 		ActiveTab:  0,
-		Zoomed:     true, // ssh on zoomed active tab must still win over tab_zoom_glyph
+		Zoomed:     true, // ssh on zoomed active tab must still win over tab_zoom_glyphs
 	}
 
 	fr := NewFrame(60, 1)
@@ -1129,7 +1129,7 @@ func TestStatusProcessGlyphs(t *testing.T) {
 		}
 	}
 	if strings.Contains(got, "▣") {
-		t.Errorf("process_glyphs should take precedence over tab_zoom_glyph: %q", got)
+		t.Errorf("process_glyphs should take precedence over tab_zoom_glyphs: %q", got)
 	}
 }
 
@@ -1254,7 +1254,7 @@ func TestStatusInactiveZoomedTabGlyphs(t *testing.T) {
 	cfg.Right = "{badge}"
 	cfg.Tab = "{tab_glyph}{tab_index_glyph}:{pane_glyph}:{current_pane_glyph}:{current_pane_id_glyph}{zoom}"
 	cfg.TabGlyphs = []string{"■"}
-	cfg.TabZoomGlyph = "▣"
+	cfg.TabZoomGlyphs = []string{"▣"}
 	cfg.TabIndexGlyphs = []string{"0", "1", "2"}
 	cfg.TabIndexZoomGlyphs = []string{"⓪", "①", "②"}
 	cfg.PaneGlyphs = []string{"a", "b", "c"}

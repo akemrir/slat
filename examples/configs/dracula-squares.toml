@@ -41,7 +41,7 @@ zoom           = "{fg=accent,bold} 󰊓{/}"
 pane_id        = "{fg=tab_fg,bg=tab_bg} {current_pane_id_glyph} {/}"
 pane_id_active = "{fg=bg,bg=accent,bold} {current_pane_id_glyph} {/}"
 tab_glyphs                  = ["󰆍", "󰝤"]
-tab_zoom_glyph              = "󰊓"
+tab_zoom_glyphs             = ["󰊓"]
 tab_index_glyphs            = ["󰎡", "󰎤", "󰎧", "󰎪", "󰎭", "󰎰", "󰎳", "󰎶", "󰎹", "󰎼"]
 current_pane_glyphs         = ["󰎡", "󰎤", "󰎧", "󰎪", "󰎭", "󰎰", "󰎳", "󰎶", "󰎹", "󰎼"]
 current_pane_zoom_glyphs    = ["󰎠", "󰎣", "󰎦", "󰎩", "󰎬", "󰎯", "󰎲", "󰎵", "󰎸", "󰎻"]

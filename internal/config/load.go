@@ -566,7 +566,6 @@ func (cfg *Config) mergeStatus(user ui.StatusConfig, md toml.MetaData, theme ui.
 		{"prefix", &cfg.Status.Prefix, user.Prefix},
 		{"prefix_active", &cfg.Status.PrefixActive, user.PrefixActive},
 		{"zoom", &cfg.Status.Zoom, user.Zoom},
-		{"tab_zoom_glyph", &cfg.Status.TabZoomGlyph, user.TabZoomGlyph},
 		{"pane_id", &cfg.Status.PaneID, user.PaneID},
 		{"pane_id_active", &cfg.Status.PaneIDActive, user.PaneIDActive},
 	}
@@ -583,6 +582,7 @@ func (cfg *Config) mergeStatus(user ui.StatusConfig, md toml.MetaData, theme ui.
 		{"tab_colors", &cfg.Status.TabColors, user.TabColors},
 		{"pane_colors", &cfg.Status.PaneColors, user.PaneColors},
 		{"tab_glyphs", &cfg.Status.TabGlyphs, user.TabGlyphs},
+		{"tab_zoom_glyphs", &cfg.Status.TabZoomGlyphs, user.TabZoomGlyphs},
 		{"tab_index_glyphs", &cfg.Status.TabIndexGlyphs, user.TabIndexGlyphs},
 		{"tab_index_zoom_glyphs", &cfg.Status.TabIndexZoomGlyphs, user.TabIndexZoomGlyphs},
 		{"pane_glyphs", &cfg.Status.PaneGlyphs, user.PaneGlyphs},

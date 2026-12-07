@@ -519,13 +519,16 @@ alert = " ●"
 # alert            = "{fg=bright-red,bold} ●{/}"
 # prefix           = "{fg=cyan,bg=236}  {/}"
 # prefix_active    = "{fg=#1e1e2e,bg=#f9e2af,bold}   {/}"
-# tab_glyphs       = ["■"]
-# tab_zoom_glyph   = "▣"
-# tab_index_glyphs         = ["⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"]
-# pane_glyphs              = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"]
-# pane_zoom_glyphs         = ["⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"]
-# current_pane_glyphs      = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"]
-# current_pane_id_glyphs   = ["𝟘", "𝟙", "𝟚", "𝟛", "𝟜", "𝟝", "𝟞", "𝟟", "𝟠", "𝟡"]
+# tab_glyphs                  = ["■"]
+# tab_zoom_glyphs             = ["▣"]
+# tab_index_glyphs            = ["⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"]
+# tab_index_zoom_glyphs       = ["⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"]
+# pane_glyphs                 = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"]
+# pane_zoom_glyphs            = ["⓿", "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽", "❾"]
+# current_pane_glyphs         = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"]
+# current_pane_zoom_glyphs    = ["𝟎", "𝟏", "𝟐", "𝟑", "𝟒", "𝟓", "𝟔", "𝟕", "𝟖", "𝟗"]
+# current_pane_id_glyphs      = ["𝟘", "𝟙", "𝟚", "𝟛", "𝟜", "𝟝", "𝟞", "𝟟", "𝟠", "𝟡"]
+# current_pane_id_zoom_glyphs = ["𝟬", "𝟭", "𝟮", "𝟯", "𝟰", "𝟱", "𝟲", "𝟳", "𝟴", "𝟵"]
 # tab_colors       = ["cyan", "magenta", "yellow", "green", "blue"]
 # pane_colors      = ["208", "44", "#a6e3a1"]
 
@@ -552,9 +555,9 @@ zoom             = ""     # "" unbinds a command
   status tags like `{fg=theme.background,bg=theme.accent}`. Only what slat draws
   is themed — pane contents keep whatever colours the programs in them use.
 - `[status]` takes `left`, `right`, `tab`, `tab_active`, `tab_sep`, `alert`,
-  `prefix`, `prefix_active`, `zoom`, `tab_zoom_glyph`, `pane_id`,
+  `prefix`, `prefix_active`, `zoom`, `pane_id`,
   `pane_id_active`, `tab_colors`, `pane_colors`, `tab_glyphs`,
-  `tab_index_glyphs`, `tab_index_zoom_glyphs`, `pane_glyphs`,
+  `tab_zoom_glyphs`, `tab_index_glyphs`, `tab_index_zoom_glyphs`, `pane_glyphs`,
   `pane_zoom_glyphs`, `current_pane_glyphs`, `current_pane_zoom_glyphs`,
   `current_pane_id_glyphs` and `current_pane_id_zoom_glyphs` (each placeholder
   uses only its own glyph array, with no fallback to `pane_glyphs`), plus
@@ -563,7 +566,7 @@ zoom             = ""     # "" unbinds a command
   glyph replacement for that glyph type, persisting on inactive zoomed tabs) and `[status.process_glyphs]`
   (a `process = "glyph"` map that overrides `{tab_glyph}` — and populates
   `{process_glyph}` — when the tab's active pane is running that process,
-  taking precedence over `tab_zoom_glyph` and `tab_glyphs`). The sides accept `{prefix}` `{session}`
+  taking precedence over `tab_zoom_glyphs` and `tab_glyphs`). The sides accept `{prefix}` `{session}`
   `{workspace}` `{workspace_index}` `{workspace_count}` `{workspaces}`
   `{tabs}` `{tab}` `{tabs_count}` `{pane}` `{panes}` `{pane_glyph}`
   `{pane_glyph_current}` `{current_pane_glyph}` `{current_pane_id_glyph}`
