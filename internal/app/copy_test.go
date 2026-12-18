@@ -83,6 +83,28 @@ func TestCopyModeCharacterSelection(t *testing.T) {
 	}
 }
 
+// Pressing o in visual selection mode jumps to the other end of the selection,
+// allowing the user to adjust the anchor end before yanking.
+func TestCopyModeOToOtherEndOfSelection(t *testing.T) {
+	a, term := start(t)
+	a.FeedInput([]byte("echo 0123456789\r"))
+	waitFor(t, term, "0123456789", 2)
+
+	a.FeedInput([]byte{prefix, '['})
+	a.FeedInput([]byte("/"))
+	a.FeedInput([]byte("0123456789\r")) // cursor on '0'
+	a.FeedInput([]byte("lll"))          // cursor on '3'
+	a.FeedInput([]byte("v"))            // anchor at '3'
+	a.FeedInput([]byte("lll"))          // cursor at '6' -> "3456"
+	a.FeedInput([]byte("o"))            // jump to '3' (anchor moves to '6')
+	a.FeedInput([]byte("hh"))           // extend left to '1' -> "123456"
+	a.FeedInput([]byte("y"))
+
+	if got := clipboard(t, term); got != "123456" {
+		t.Errorf("clipboard = %q, want %q", got, "123456")
+	}
+}
+
 // Escape drops the selection but stays in scroll mode; a second one leaves.
 func TestCopyModeEscapeSteps(t *testing.T) {
 	a, term := start(t)

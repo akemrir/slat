@@ -114,7 +114,7 @@ var scrollKeys = map[string]string{
 	"l": "right", "[C": "right", "OC": "right",
 	"0": "line-start", "^": "line-start",
 	"$": "line-end",
-	"v": "select", "V": "select-lines", "y": "yank",
+	"v": "select", "V": "select-lines", "o": "other-end", "y": "yank",
 	"\x15": "half-up", "u": "half-up", // Ctrl-U
 	"\x04": "half-down", "d": "half-down", // Ctrl-D
 	"\x02": "page-up", "b": "page-up", "[5~": "page-up", // Ctrl-B
@@ -194,6 +194,12 @@ func (a *App) scrollKey(buf []byte, i int) int {
 			anchorAbs: s.curAbs,
 			anchorCol: s.curCol,
 			byLine:    scrollKeys[key] == "select-lines",
+		}
+	case "other-end":
+		if s.sel != nil {
+			s.curAbs, s.sel.anchorAbs = s.sel.anchorAbs, s.curAbs
+			s.curCol, s.sel.anchorCol = s.sel.anchorCol, s.curCol
+			a.moveCursor(s, 0, 0)
 		}
 	case "yank":
 		a.yank()

@@ -239,6 +239,9 @@ Picker dialogs (`l`, `!`, `@`, `f`, `F`, `g`) filter by **word-prefix** with `fz
 
 `[` (or PageUp) scrolls back through a pane's own history. The view is
 anchored to the output, so it holds still while the program keeps writing.
+Scroll mode is tracked per pane: switching to another pane with direct
+navigation keys (`Ctrl`/`Alt`+`h/j/k/l`) clears zoom if active while leaving
+the original pane in scroll mode until you return and exit it.
 
 | Key | Action |
 | --- | --- |
@@ -250,6 +253,7 @@ anchored to the output, so it holds still while the program keeps writing.
 | `/` `?` | Search up / down — smart case; the cursor moves to the match |
 | `n` / `N` | Next / previous match |
 | `v` / `V` | Select characters / whole lines |
+| `o` | Jump to the other end of the selection |
 | `y` | Copy the selection and leave |
 | `Esc` | Drop the selection, then leave |
 | `q` | Leave |
