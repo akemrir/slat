@@ -62,7 +62,7 @@ type App struct {
 	handler     *input.Handler
 	screen      *ui.Screen
 	cols, rows  int
-	scroll      *scroll // scroll mode, or nil
+	scrolls     map[*pane.Pane]*scroll // per-pane scroll mode state
 	showHelp    bool
 	showPaneIDs bool
 	prompt      *prompt
@@ -403,8 +403,10 @@ func (a *App) render() {
 		}
 		zoomed = tab.Zoomed
 	}
-	if a.scroll != nil && a.scroll.pane != a.manager.ActivePane() {
-		a.scroll = nil // closed, or focus moved
+	for p := range a.scrolls {
+		if p.Dead() {
+			delete(a.scrolls, p)
+		}
 	}
 	area := a.paneArea()
 	var borders []layout.Rect
@@ -444,8 +446,8 @@ func (a *App) render() {
 		switch {
 		case a.slide.sliding(p):
 			// drawSlide painted it on its way across.
-		case a.scroll != nil && p == a.scroll.pane:
-			a.drawScroll(frame)
+		case a.scrolls[p] != nil:
+			a.drawScroll(frame, a.scrolls[p])
 		default:
 			p.Draw(frame.Lines)
 		}
@@ -479,7 +481,7 @@ func (a *App) render() {
 	var modes ui.Modes
 	modes.AppCursor, modes.BracketedPaste = active.Modes()
 	modes.Mouse = a.cfg.Mouse
-	if a.scroll != nil || a.slide != nil {
+	if a.activeScroll() != nil || a.slide != nil {
 		// Mid-slide the pane is painted away from its real position, and a
 		// cursor left at the destination would look detached from it.
 		cur.Visible = false
@@ -564,8 +566,8 @@ func (a *App) statusOfBar(now time.Time) ui.Status {
 	if a.showHelp {
 		badges = append(badges, a.status.Badges.Help)
 	}
-	if a.scroll != nil {
-		badges = append(badges, a.scrollBadge())
+	if s := a.activeScroll(); s != nil {
+		badges = append(badges, a.scrollBadge(s))
 	}
 	if a.moving {
 		badges = append(badges, a.status.Badges.Move)
@@ -628,12 +630,17 @@ func (a *App) FeedInput(buf []byte) {
 			return
 		}
 
-		if a.scroll != nil {
+		if s := a.activeScroll(); s != nil {
 			if a.handler.MatchPrefix(buf[i:]) == 0 {
+				if dir, n := matchNavigation(buf[i:], a.cfg.Navigation.Keys); n > 0 {
+					a.selectPane(dir)
+					i += n - 1
+					continue
+				}
 				i = a.scrollKey(buf, i)
 				continue
 			}
-			a.scroll = nil // any command leaves scroll mode
+			a.clearScroll(s.pane) // any command leaves scroll mode
 		}
 
 		if a.moving && a.handler.MatchPrefix(buf[i:]) == 0 {
@@ -675,7 +682,9 @@ func (a *App) FeedInput(buf []byte) {
 			a.handler.CancelPrefix()
 			if i+3 < len(buf) && string(buf[i+1:i+4]) == "[5~" {
 				if a.enterScroll() {
-					a.scrollBy(-max(a.scrollRows()-1, 1))
+					if s := a.activeScroll(); s != nil {
+						a.scrollBy(s, -max(a.scrollRows(s)-1, 1))
+					}
 				}
 				i += 3
 				continue

@@ -47,10 +47,11 @@ func (a *App) WithManagerForTest(fn func(*session.Manager)) {
 func (a *App) ScrollStateForTest() (bool, int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.scroll == nil {
+	s := a.activeScroll()
+	if s == nil {
 		return false, 0
 	}
-	return true, a.scroll.top
+	return true, s.top
 }
 
 func (a *App) PaneAreaForTest() layout.Rect {

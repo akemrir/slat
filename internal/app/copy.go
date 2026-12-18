@@ -52,7 +52,7 @@ func (s *scroll) selectedSpan(abs, cols int) (int, int, bool) {
 // terminal line is padded to the width of the pane, and nobody wants to
 // paste eighty spaces.
 func (a *App) selectedText() string {
-	s := a.scroll
+	s := a.activeScroll()
 	if s == nil || s.sel == nil {
 		return ""
 	}
@@ -92,9 +92,12 @@ func osc52(text string) []byte {
 // yank copies the selection and leaves copy mode. Called with the lock
 // held.
 func (a *App) yank() {
+	s := a.activeScroll()
 	text := a.selectedText()
-	byLine := a.scroll != nil && a.scroll.sel != nil && a.scroll.sel.byLine
-	a.scroll = nil
+	byLine := s != nil && s.sel != nil && s.sel.byLine
+	if s != nil {
+		a.clearScroll(s.pane)
+	}
 	if text == "" {
 		return
 	}

@@ -32,30 +32,51 @@ var (
 	cursorStyle    = vt.Style{Fg: vt.Indexed(16), Bg: vt.Indexed(252)}
 )
 
+// activeScroll returns the scroll state of the active pane, or nil.
+func (a *App) activeScroll() *scroll {
+	p := a.manager.ActivePane()
+	if p == nil || a.scrolls == nil {
+		return nil
+	}
+	return a.scrolls[p]
+}
+
+// clearScroll exits scroll mode for p.
+func (a *App) clearScroll(p *pane.Pane) {
+	delete(a.scrolls, p)
+}
+
 // enterScroll puts the active pane into scroll mode.
 func (a *App) enterScroll() bool {
 	p := a.manager.ActivePane()
+	if p == nil {
+		return false
+	}
+	if a.scrolls[p] != nil {
+		return true
+	}
 	_, screenTop, alt := p.History()
 	if alt {
 		a.notify("scroll back after the full-screen program exits (it keeps no history)")
 		return false
 	}
 	_, _, rows, _ := p.Rect()
-	a.scroll = &scroll{pane: p, top: screenTop, curAbs: screenTop + rows - 1}
+	if a.scrolls == nil {
+		a.scrolls = make(map[*pane.Pane]*scroll)
+	}
+	a.scrolls[p] = &scroll{pane: p, top: screenTop, curAbs: screenTop + rows - 1}
 	return true
 }
 
-// scrollBy moves the view n lines towards newer output (negative: older).
-func (a *App) scrollBy(n int) {
-	s := a.scroll
+// scrollBy moves s's view n lines towards newer output (negative: older).
+func (a *App) scrollBy(s *scroll, n int) {
 	first, screenTop, _ := s.pane.History()
 	s.top = min(max(s.top+n, first), screenTop)
 }
 
 // moveCursor moves the copy cursor and brings the view with it, so the
 // cursor never walks off the screen.
-func (a *App) moveCursor(dRows, dCols int) {
-	s := a.scroll
+func (a *App) moveCursor(s *scroll, dRows, dCols int) {
 	first, screenTop, _ := s.pane.History()
 	_, _, rows, cols := s.pane.Rect()
 
@@ -68,20 +89,19 @@ func (a *App) moveCursor(dRows, dCols int) {
 	case s.curAbs >= s.top+rows:
 		s.top = s.curAbs - rows + 1
 	}
-	a.scrollBy(0) // clamp the view to the history that still exists
+	a.scrollBy(s, 0) // clamp the view to the history that still exists
 }
 
 // cursorToLineEnd puts the cursor on the last character of its line, not
 // in the blank padding after it.
-func (a *App) cursorToLineEnd() {
-	s := a.scroll
+func (a *App) cursorToLineEnd(s *scroll) {
 	_, _, _, cols := s.pane.Rect()
 	text := []rune(s.pane.LineText(s.curAbs))
 	s.curCol = min(max(len(text)-1, 0), max(cols-1, 0))
 }
 
-func (a *App) scrollRows() int {
-	_, _, rows, _ := a.scroll.pane.Rect()
+func (a *App) scrollRows(s *scroll) int {
+	_, _, rows, _ := s.pane.Rect()
 	return rows
 }
 
@@ -109,16 +129,20 @@ var scrollKeys = map[string]string{
 // scrollKey handles the key starting at buf[i] in scroll mode and returns
 // the index of its last byte.
 func (a *App) scrollKey(buf []byte, i int) int {
+	s := a.activeScroll()
+	if s == nil {
+		return i
+	}
 	key := string(buf[i])
 	if buf[i] == 0x1b {
 		switch {
 		case i+1 == len(buf):
 			// Esc steps back one level: it drops a selection first, and
 			// only leaves scroll mode when there is nothing to drop.
-			if a.scroll.sel != nil {
-				a.scroll.sel = nil
+			if s.sel != nil {
+				s.sel = nil
 			} else {
-				a.scroll = nil
+				a.clearScroll(s.pane)
 			}
 			return i
 		case buf[i+1] == '[' || buf[i+1] == 'O':
@@ -135,34 +159,33 @@ func (a *App) scrollKey(buf []byte, i int) int {
 		}
 	}
 
-	rows := a.scrollRows()
+	rows := a.scrollRows(s)
 	switch scrollKeys[key] {
 	case "up":
-		a.moveCursor(-1, 0)
+		a.moveCursor(s, -1, 0)
 	case "down":
-		a.moveCursor(1, 0)
+		a.moveCursor(s, 1, 0)
 	case "left":
-		a.moveCursor(0, -1)
+		a.moveCursor(s, 0, -1)
 	case "right":
-		a.moveCursor(0, 1)
+		a.moveCursor(s, 0, 1)
 	case "line-start":
-		a.scroll.curCol = 0
+		s.curCol = 0
 	case "line-end":
-		a.cursorToLineEnd()
+		a.cursorToLineEnd(s)
 	case "half-up":
-		a.moveCursor(-max(rows/2, 1), 0)
+		a.moveCursor(s, -max(rows/2, 1), 0)
 	case "half-down":
-		a.moveCursor(max(rows/2, 1), 0)
+		a.moveCursor(s, max(rows/2, 1), 0)
 	case "page-up":
-		a.moveCursor(-max(rows-1, 1), 0)
+		a.moveCursor(s, -max(rows-1, 1), 0)
 	case "page-down":
-		a.moveCursor(max(rows-1, 1), 0)
+		a.moveCursor(s, max(rows-1, 1), 0)
 	case "top":
-		a.moveCursor(-1<<30, 0)
+		a.moveCursor(s, -1<<30, 0)
 	case "bottom":
-		a.moveCursor(1<<30, 0)
+		a.moveCursor(s, 1<<30, 0)
 	case "select", "select-lines":
-		s := a.scroll
 		if s.sel != nil {
 			s.sel = nil // pressing it again drops the selection
 			break
@@ -182,33 +205,33 @@ func (a *App) scrollKey(buf []byte, i int) int {
 		label := map[int]string{-1: "search up", 1: "search down"}[dir]
 		a.startPrompt(label, "", func(q string) { a.find(q, dir) })
 	case "next", "prev":
-		if s := a.scroll; s.query != "" {
+		if s.query != "" {
 			dir := s.dir
 			if key == "N" {
 				dir = -dir
 			}
-			a.findFrom(s.query, dir)
+			a.findFrom(s, s.query, dir)
 		}
 	case "exit":
-		a.scroll = nil
+		a.clearScroll(s.pane)
 	}
 	return i
 }
 
 // find starts a new search for query in direction dir.
 func (a *App) find(query string, dir int) {
-	if a.scroll == nil {
+	s := a.activeScroll()
+	if s == nil {
 		return
 	}
-	a.scroll.query, a.scroll.dir, a.scroll.matched = query, dir, false
-	a.findFrom(query, dir)
+	s.query, s.dir, s.matched = query, dir, false
+	a.findFrom(s, query, dir)
 }
 
 // findFrom moves to the next match of query in direction dir, starting
 // next to the current match, or from the edge of the view.
-func (a *App) findFrom(query string, dir int) {
-	s := a.scroll
-	rows := a.scrollRows()
+func (a *App) findFrom(s *scroll, query string, dir int) {
+	rows := a.scrollRows(s)
 	from := s.top
 	switch {
 	case s.matched:
@@ -227,14 +250,13 @@ func (a *App) findFrom(query string, dir int) {
 	s.curAbs, s.curCol = abs, col
 	if abs < s.top || abs >= s.top+rows {
 		s.top = abs - rows/3 // show the match with some context above it
-		a.scrollBy(0)        // clamp
+		a.scrollBy(s, 0)     // clamp
 	}
 }
 
 // drawScroll draws the scrolled pane and its search match into frame.
-func (a *App) drawScroll(frame *ui.Frame) {
-	s := a.scroll
-	a.scrollBy(0) // history may have been trimmed since the last frame
+func (a *App) drawScroll(frame *ui.Frame, s *scroll) {
+	a.scrollBy(s, 0) // history may have been trimmed since the last frame
 	s.pane.DrawHistory(frame.Lines, s.top)
 	pr, pc, rows, cols := s.pane.Rect()
 
@@ -269,8 +291,7 @@ func (a *App) drawScroll(frame *ui.Frame) {
 
 // scrollBadge is the status bar label: lines above the live screen, out
 // of the history kept.
-func (a *App) scrollBadge() string {
-	s := a.scroll
+func (a *App) scrollBadge(s *scroll) string {
 	first, screenTop, _ := s.pane.History()
 	if s.sel != nil {
 		label := a.status.Badges.Copy

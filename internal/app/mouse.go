@@ -101,7 +101,7 @@ func (a *App) mouseKey(buf []byte, i int) int {
 	if !ok {
 		return i
 	}
-	if tab := a.manager.ActiveTab(); a.scroll == nil && tab != nil && tab.Zoomed == nil && tab.Stacked {
+	if tab := a.manager.ActiveTab(); a.activeScroll() == nil && tab != nil && tab.Zoomed == nil && tab.Stacked {
 		panes := a.manager.ActivePanes()
 		if len(panes) > 1 {
 			headerRows := min(len(panes), max(a.paneArea().Rows-1, 0))
@@ -130,9 +130,9 @@ func (a *App) mouseKey(buf []byte, i int) int {
 	}
 
 	// In scroll mode the wheel drives the view, whatever the pane runs.
-	if a.scroll != nil {
+	if s := a.activeScroll(); s != nil {
 		if d := ev.wheel(); d != 0 {
-			a.scrollBy(d * 3)
+			a.scrollBy(s, d*3)
 		}
 		return i + n - 1
 	}
@@ -150,7 +150,9 @@ func (a *App) mouseKey(buf []byte, i int) int {
 	// Nothing wants it: the wheel scrolls back, like a terminal's own.
 	if d := ev.wheel(); d < 0 && target != nil {
 		if a.enterScroll() {
-			a.scrollBy(-3)
+			if s := a.activeScroll(); s != nil {
+				a.scrollBy(s, -3)
+			}
 		}
 	}
 	return i + n - 1
@@ -217,7 +219,7 @@ func encodeMouse(ev mouseEvent, sgr bool, x, y int) []byte {
 // whether it did.
 func (a *App) startDrag(ev mouseEvent) bool {
 	// A zoomed pane covers the layout: there are no borders to pull.
-	if a.zoomedPane() != nil || a.scroll != nil {
+	if a.zoomedPane() != nil || a.activeScroll() != nil {
 		return false
 	}
 	tab := a.manager.ActiveTab()

@@ -545,3 +545,44 @@ func TestCtrlJKWrapsFocusBetweenFirstAndLastPane(t *testing.T) {
 	a.FeedInput([]byte{0x0a})
 	waitFor(t, term, "pane 3/3", 1)
 }
+
+func TestScrollPreservedAndZoomLostOnPaneChange(t *testing.T) {
+	a, term := start(t, func(cfg *config.Config) {
+		cfg.Navigation.Keys = "ctrl"
+	})
+	a.FeedInput([]byte("for i in $(seq 1 200); do echo row-$i; done\r"))
+	waitFor(t, term, "row-200", 1)
+
+	a.FeedInput([]byte{prefix, 'h'}) // split horizontally: pane 1 (top), pane 2 (bottom)
+	waitFor(t, term, "pane 2/2", 1)
+	a.FeedInput([]byte{0x0b}) // Ctrl+K back to pane 1
+	waitFor(t, term, "pane 1/2", 1)
+
+	// Zoom pane 1 and enter scroll mode, then scroll to oldest line.
+	a.FeedInput([]byte{prefix, 'z'})
+	waitFor(t, term, "ZOOM", 1)
+	a.FeedInput([]byte{prefix, '['})
+	waitFor(t, term, "SCROLL", 1)
+	a.FeedInput([]byte("g"))
+	waitFor(t, term, "row-1\n", 1)
+
+	// Switch to pane 2 via Ctrl+J: zoom is lost, pane 2 is active (not scrolling),
+	// and pane 1 remains scrolled at row-1.
+	a.FeedInput([]byte{0x0a})
+	waitFor(t, term, "pane 2/2", 1)
+	waitGone(t, term, "ZOOM")
+	waitGone(t, term, "SCROLL")
+	waitFor(t, term, "row-1\n", 1)
+
+	// Switch back to pane 1 via Ctrl+K: scroll mode is still active at row-1, zoom stays off.
+	a.FeedInput([]byte{0x0b})
+	waitFor(t, term, "pane 1/2", 1)
+	waitFor(t, term, "SCROLL", 1)
+	waitGone(t, term, "ZOOM")
+	waitFor(t, term, "row-1\n", 1)
+
+	// Exit scroll mode on pane 1.
+	a.FeedInput([]byte{'q'})
+	waitGone(t, term, "SCROLL")
+	waitFor(t, term, "row-200", 1)
+}
