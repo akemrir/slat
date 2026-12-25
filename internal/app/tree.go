@@ -9,6 +9,7 @@ import (
 
 	"github.com/noturbob/slat/internal/layout"
 	"github.com/noturbob/slat/internal/pane"
+	"github.com/noturbob/slat/internal/session"
 	"github.com/noturbob/slat/internal/ui"
 )
 
@@ -30,6 +31,9 @@ type treeNode struct {
 	pane       *pane.Pane // nil for workspace/tab nodes
 	paneID     int        // used for remote pane focus
 	socket     string     // non-empty for cross-session picker items
+	presetName string
+	presetPath string
+	presetDir  string
 	layoutMode layout.Mode
 	newTab     bool
 	active     bool
@@ -314,6 +318,98 @@ func (a *App) openSessionPicker() {
 		})
 	}
 	ts := &treeState{title: "sessions", all: all}
+	ts.refilter()
+	for i, n := range ts.filtered {
+		if n.active {
+			ts.cursor = i
+			break
+		}
+	}
+	a.tree = ts
+}
+
+func (a *App) availablePresets() ([]session.PresetEntry, error) {
+	if a.listPresets != nil {
+		return a.listPresets()
+	}
+	return session.ListPresets()
+}
+
+func (a *App) openPresetPicker() {
+	entries, err := a.availablePresets()
+	if err != nil {
+		a.notify("load saved sessions: " + err.Error())
+		return
+	}
+	cur, running := a.allSessionsLocked()
+	runningBySocket := make(map[string]SessionSummary, len(running))
+	for _, s := range running {
+		if s.Socket != "" {
+			runningBySocket[s.Socket] = s
+		}
+	}
+	all := make([]treeNode, 0, len(entries))
+	for _, entry := range entries {
+		dir := session.ExpandPath(entry.Preset.StartDirectory)
+		if dir == "" {
+			dir = a.sessionDir
+		}
+		dir = session.CanonicalDir(dir)
+		tabs, panes := entry.Preset.TabPaneCounts()
+		sock := ""
+		if a.socketForDir != nil {
+			sock = a.socketForDir(dir)
+		}
+		isCur := dir != "" && dir == cur.Dir
+		_, isRunning := runningBySocket[sock]
+		statusTag := ""
+		switch {
+		case isCur:
+			statusTag = ", current"
+		case isRunning:
+			statusTag = ", running"
+		}
+		all = append(all, treeNode{
+			label:      fmt.Sprintf("%s  (%d tabs, %d panes%s)  %s", entry.Name, tabs, panes, statusTag, dir),
+			searchText: fmt.Sprintf("%s %s %s", entry.Name, dir, statusTag),
+			socket:     sock,
+			presetName: entry.Name,
+			presetPath: entry.Path,
+			presetDir:  dir,
+			active:     isCur,
+		})
+	}
+	ts := &treeState{
+		title: "saved sessions",
+		all:   all,
+		onSelect: func(n treeNode) {
+			if n.active {
+				a.notify("already in session " + n.presetName)
+				return
+			}
+			if n.socket != "" {
+				if _, ok := runningBySocket[n.socket]; ok {
+					a.requestSwitch(n.socket)
+					return
+				}
+			}
+			if a.launchPreset == nil {
+				a.notify("session switching requires daemon mode")
+				return
+			}
+			launch := a.launchPreset
+			go func() {
+				sock, launchErr := launch(n.presetPath, n.presetDir)
+				a.mu.Lock()
+				defer a.mu.Unlock()
+				if launchErr != nil {
+					a.notify("start session: " + launchErr.Error())
+					return
+				}
+				a.requestSwitch(sock)
+			}()
+		},
+	}
 	ts.refilter()
 	for i, n := range ts.filtered {
 		if n.active {

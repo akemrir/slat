@@ -78,6 +78,13 @@ func (s *Server) SetPreset(p session.Preset) {
 	s.app.SetPreset(p)
 }
 
+// SetPresetSupport configures callbacks for resolving preset socket paths and
+// launching a daemon for a saved session preset.
+func (s *Server) SetPresetSupport(socketForDir func(string) string, launch func(presetPath, dir string) (string, error)) {
+	s.app.SetSocketForDir(socketForDir)
+	s.app.SetPresetLauncher(launch)
+}
+
 // Run starts the session immediately (so shells are alive even before any
 // client attaches, like `tmux new -d`), listens on the Unix socket, and
 // serves clients until the session ends or the daemon is signaled to stop.

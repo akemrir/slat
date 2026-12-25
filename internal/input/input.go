@@ -195,6 +195,7 @@ const (
 	ActionPrevSession
 	ActionGlobalTreePicker
 	ActionSaveSession
+	ActionPresetPicker
 	ActionReloadConfig
 	ActionQuit
 	ActionDetach
@@ -256,6 +257,7 @@ var Bindings = []Binding{
 	{"prev-session", "Session", "Previous session", ActionPrevSession},
 	{"global-tree", "Session", "All sessions/tabs/panes tree", ActionGlobalTreePicker},
 	{"save-session", "Session", "Save preconfigured session", ActionSaveSession},
+	{"preset-picker", "Session", "Run saved session (fuzzy)", ActionPresetPicker},
 	{"reload-config", "Session", "Reload configuration", ActionReloadConfig},
 	{"toggle-status-bar", "Session", "Toggle status bar", ActionToggleStatusBar},
 	{"detach", "Session", "Detach (keeps running)", ActionDetach},

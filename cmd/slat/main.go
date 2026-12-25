@@ -559,6 +559,18 @@ func runDaemon(presetPath, configPath string) error {
 	if err != nil {
 		return err
 	}
+	srv.SetPresetSupport(socketPathForDir, func(presetPath, dir string) (string, error) {
+		sock := socketPathForDir(dir)
+		if !daemonAlive(sock) {
+			if spawnErr := spawnDaemon(sock, dir, presetPath, configPath); spawnErr != nil {
+				return "", fmt.Errorf("failed to start daemon: %w", spawnErr)
+			}
+			if waitErr := waitForSocket(sock, 3*time.Second); waitErr != nil {
+				return "", fmt.Errorf("%w (see %s.log)", waitErr, sock)
+			}
+		}
+		return sock, nil
+	})
 	if presetPath != "" {
 		p, presetErr := session.LoadPreset(presetPath)
 		if presetErr != nil {

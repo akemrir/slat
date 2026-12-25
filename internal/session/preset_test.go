@@ -258,3 +258,67 @@ panes = [{ cmd = "" }, { cmd = "" }]
 		}
 	}
 }
+
+func TestListPresetsAndTabPaneCounts(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+
+	// Missing directory returns empty slice without error.
+	got, err := ListPresets()
+	if err != nil || len(got) != 0 {
+		t.Fatalf("ListPresets(missing) = (%v, %v), want empty nil", got, err)
+	}
+
+	sessDir, err := SessionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(sessDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Non-TOML file and invalid TOML should be ignored.
+	if err := os.WriteFile(filepath.Join(sessDir, "notes.txt"), []byte("ignore"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sessDir, "broken.toml"), []byte("unknown_field = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	pBeta := Preset{
+		SessionName: "beta",
+		Tabs: []PresetTab{
+			{Name: "one", Panes: []PresetPane{{Cmd: "sh"}, {Cmd: "sh"}}},
+			{Name: "two"},
+		},
+	}
+	pAlpha := Preset{
+		SessionName: "Alpha",
+		Workspaces: []PresetWorkspace{
+			{Name: "ws1", Tabs: []PresetTab{{Name: "a", Panes: []PresetPane{{Cmd: "sh"}}}}},
+			{Name: "ws2", Tabs: []PresetTab{{Name: "b", Panes: []PresetPane{{Cmd: "sh"}, {Cmd: "sh"}}}}},
+		},
+	}
+	if err := SavePreset(filepath.Join(sessDir, "z-beta.toml"), pBeta); err != nil {
+		t.Fatal(err)
+	}
+	if err := SavePreset(filepath.Join(sessDir, "a-alpha.toml"), pAlpha); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err = ListPresets()
+	if err != nil {
+		t.Fatalf("ListPresets: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("ListPresets len = %d, want 2", len(got))
+	}
+	if got[0].Name != "Alpha" || got[1].Name != "beta" {
+		t.Errorf("names = [%q, %q], want [Alpha, beta]", got[0].Name, got[1].Name)
+	}
+	if tabs, panes := got[0].Preset.TabPaneCounts(); tabs != 2 || panes != 3 {
+		t.Errorf("Alpha TabPaneCounts = (%d, %d), want (2, 3)", tabs, panes)
+	}
+	if tabs, panes := got[1].Preset.TabPaneCounts(); tabs != 2 || panes != 3 {
+		t.Errorf("beta TabPaneCounts = (%d, %d), want (2, 3)", tabs, panes)
+	}
+}

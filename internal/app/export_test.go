@@ -64,6 +64,12 @@ func (a *App) DraggingForTest() bool {
 	return a.drag != nil
 }
 
+func (a *App) SetPresetListerForTest(fn func() ([]session.PresetEntry, error)) {
+	a.mu.Lock()
+	a.listPresets = fn
+	a.mu.Unlock()
+}
+
 func (a *App) SaveSessionForTest() {
 	a.saveSession()
 }

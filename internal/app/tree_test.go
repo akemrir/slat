@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -355,6 +356,107 @@ func TestTreePickerPageUpPageDown(t *testing.T) {
 	if got := a.PopSwitchTarget(); got != "/tmp/sa.sock" {
 		t.Errorf("PopSwitchTarget after PageUp to top = %q, want /tmp/sa.sock", got)
 	}
+}
+
+func TestPresetPickerEmpty(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, term := start(t)
+	a.FeedInput([]byte{prefix, 'e'})
+	waitFor(t, term, "saved sessions (0/0)", 1)
+	a.FeedInput([]byte{0x1b})
+	waitGone(t, term, "saved sessions (0/0)")
+}
+
+func TestPresetPickerRealSessionsDir(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	sessDir, err := session.SessionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := session.SavePreset(filepath.Join(sessDir, "alpha.toml"), session.Preset{
+		SessionName:    "alpha",
+		StartDirectory: "/tmp/alpha-proj",
+		Tabs:           []session.PresetTab{{Name: "main"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a, term := start(t)
+	a.FeedInput([]byte{prefix, 'e'})
+	waitFor(t, term, "saved sessions (1/1)", 1)
+	waitFor(t, term, "alpha", 1)
+	a.FeedInput([]byte{0x1b})
+	waitGone(t, term, "saved sessions (1/1)")
+}
+
+func TestPresetPickerSwitchAndLaunch(t *testing.T) {
+	a, term := start(t)
+	a.SetSessionLister(func() []SessionSummary {
+		return []SessionSummary{
+			{Name: "running-proj", Dir: "/tmp/running-proj", Tabs: 1, Panes: 2, Socket: "/tmp/running-proj.sock"},
+		}
+	})
+	a.SetSocketForDir(func(dir string) string {
+		return "/tmp/" + filepath.Base(dir) + ".sock"
+	})
+	var launchedPath, launchedDir string
+	launchedCh := make(chan struct{}, 1)
+	a.SetPresetLauncher(func(presetPath, dir string) (string, error) {
+		launchedPath = presetPath
+		launchedDir = dir
+		launchedCh <- struct{}{}
+		return "/tmp/new-proj.sock", nil
+	})
+	a.SetPresetListerForTest(func() ([]session.PresetEntry, error) {
+		return []session.PresetEntry{
+			{
+				Name:   "new-proj",
+				Path:   "/home/user/.config/slat/sessions/new-proj.toml",
+				Preset: session.Preset{SessionName: "new-proj", StartDirectory: "/tmp/new-proj", Tabs: []session.PresetTab{{Name: "code"}}},
+			},
+			{
+				Name:   "running-proj",
+				Path:   "/home/user/.config/slat/sessions/running-proj.toml",
+				Preset: session.Preset{SessionName: "running-proj", StartDirectory: "/tmp/running-proj", Tabs: []session.PresetTab{{Name: "main"}}},
+			},
+		}, nil
+	})
+
+	// 1. Open preset picker, filter to running-proj, and select it -> switches without launching.
+	a.FeedInput([]byte{prefix, 'e'})
+	waitFor(t, term, "saved sessions", 1)
+	waitFor(t, term, "running", 1)
+	a.FeedInput([]byte("running\r"))
+	waitGone(t, term, "saved sessions")
+	if got := a.PopSwitchTarget(); got != "/tmp/running-proj.sock" {
+		t.Errorf("running preset PopSwitchTarget = %q, want /tmp/running-proj.sock", got)
+	}
+	if launchedPath != "" {
+		t.Errorf("launchPreset should not be called for already-running session, got %q", launchedPath)
+	}
+
+	// 2. Open preset picker, filter to new-proj, and select it -> launches and switches.
+	a.FeedInput([]byte{prefix, 'e'})
+	waitFor(t, term, "saved sessions", 1)
+	a.FeedInput([]byte("new-proj\r"))
+	waitGone(t, term, "saved sessions")
+	<-launchedCh
+	if launchedPath != "/home/user/.config/slat/sessions/new-proj.toml" || launchedDir != "/tmp/new-proj" {
+		t.Errorf("launchPreset(%q, %q), want (/home/user/.config/slat/sessions/new-proj.toml, /tmp/new-proj)", launchedPath, launchedDir)
+	}
+	// Wait briefly for goroutine to set switchTarget under a.mu.
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if got := a.PopSwitchTarget(); got != "" {
+			if got != "/tmp/new-proj.sock" {
+				t.Errorf("launched preset PopSwitchTarget = %q, want /tmp/new-proj.sock", got)
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("timed out waiting for PopSwitchTarget after launching preset")
 }
 
 func TestFilterMatchSpans(t *testing.T) {

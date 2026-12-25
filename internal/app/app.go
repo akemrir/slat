@@ -78,6 +78,9 @@ type App struct {
 	listSessions    func() []SessionSummary // lists all running daemons
 	listGlobalTree  func() []RemoteTreeNode
 	focusRemote     func(sock string, wsIdx, tabIdx, paneID int)
+	socketForDir    func(dir string) string
+	launchPreset    func(presetPath, dir string) (string, error)
+	listPresets     func() ([]session.PresetEntry, error)
 	switchTarget    string // target socket for cross-session switch
 	lastSavedSig    sessionSig            // skips idle 15s snapshots when nothing changed
 	restoredFrom    time.Time             // when the restored session was saved
@@ -267,6 +270,22 @@ func (a *App) SetGlobalTreeLister(fn func() []RemoteTreeNode) {
 func (a *App) SetRemoteFocuser(fn func(sock string, wsIdx, tabIdx, paneID int)) {
 	a.mu.Lock()
 	a.focusRemote = fn
+	a.mu.Unlock()
+}
+
+// SetSocketForDir configures the callback used to map a session directory to
+// its daemon socket path.
+func (a *App) SetSocketForDir(fn func(dir string) string) {
+	a.mu.Lock()
+	a.socketForDir = fn
+	a.mu.Unlock()
+}
+
+// SetPresetLauncher configures the callback used to start (or locate) a
+// daemon for a saved session preset and return its socket path.
+func (a *App) SetPresetLauncher(fn func(presetPath, dir string) (string, error)) {
+	a.mu.Lock()
+	a.launchPreset = fn
 	a.mu.Unlock()
 }
 
@@ -877,6 +896,8 @@ func (a *App) do(action input.Action) bool {
 		a.openGlobalTreePicker()
 	case input.ActionSaveSession:
 		a.startSaveSession()
+	case input.ActionPresetPicker:
+		a.openPresetPicker()
 	case input.ActionReloadConfig:
 		if err := a.reloadConfigLocked(); err != nil {
 			a.notify("config reload failed: " + err.Error())

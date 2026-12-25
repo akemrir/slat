@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -183,6 +184,68 @@ func (p Preset) allTabs() []PresetTab {
 		out = append(out, ws.Tabs...)
 	}
 	return out
+}
+
+// TabPaneCounts returns the total number of tabs and panes defined by p,
+// counting at least one tab and at least one pane per tab (matching ApplyPreset).
+func (p Preset) TabPaneCounts() (tabs, panes int) {
+	all := p.allTabs()
+	if len(all) == 0 {
+		return 1, 1
+	}
+	tabs = len(all)
+	for _, t := range all {
+		panes += max(len(t.Panes), 1)
+	}
+	return tabs, panes
+}
+
+// PresetEntry describes a preconfigured session TOML found in SessionsDir.
+type PresetEntry struct {
+	Name   string
+	Path   string
+	Preset Preset
+}
+
+// ListPresets reads all valid *.toml session presets from SessionsDir,
+// sorted alphabetically by Name. If SessionsDir does not exist, it returns
+// nil, nil.
+func ListPresets() ([]PresetEntry, error) {
+	dir, err := SessionsDir()
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []PresetEntry
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".toml") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		p, loadErr := LoadPreset(path)
+		if loadErr != nil {
+			continue
+		}
+		name := strings.TrimSuffix(e.Name(), ".toml")
+		if p.SessionName != "" {
+			name = p.SessionName
+		}
+		out = append(out, PresetEntry{
+			Name:   name,
+			Path:   path,
+			Preset: p,
+		})
+	}
+	slices.SortFunc(out, func(a, b PresetEntry) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return out, nil
 }
 
 // SavePreset writes a Preset atomically to path.

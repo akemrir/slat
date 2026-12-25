@@ -4,6 +4,7 @@
 
 <br>
 
+
 A terminal multiplexer with tiling panes, tabs and workspaces, written in Go.
 
 [![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
@@ -347,7 +348,11 @@ slat session ./slat.session_example.toml
 
 Inside slat, press <kbd>Ctrl</kbd>+<kbd>s</kbd> then <kbd>E</kbd> to save the
 running session to `~/.config/slat/sessions/<name>.toml`. If a file with that
-name already exists, slat asks for confirmation before overwriting.
+name already exists, slat asks for confirmation before overwriting. Press
+<kbd>Ctrl</kbd>+<kbd>s</kbd> then <kbd>e</kbd> to open the saved-sessions modal,
+fuzzy-filter all `.toml` presets in `~/.config/slat/sessions/`, see which ones
+are already running, and press <kbd>Enter</kbd> to launch or switch to the
+chosen session.
 
 #### Shell extensions (`bash`, `zsh`, `fish`)
 

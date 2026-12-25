@@ -220,6 +220,7 @@ func defaultKeybinds() map[string]string {
 		"prev-session":   "(",
 		"global-tree":       "g",
 		"save-session":      "E",
+		"preset-picker":     "e",
 		"reload-config":     "r",
 		"toggle-status-bar": "b",
 		"detach":            "d",
